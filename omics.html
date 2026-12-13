@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Multi-omics tool | MPN Detector</title>
 <meta name="description" content="Run proteomics, RNA or methylation data through the demo model and see a yes, no or insufficient evidence answer.">
-<link rel="stylesheet" href="assets/site.css?v=6">
+<link rel="stylesheet" href="assets/site.css?v=7">
 </head>
 <body>
 <header class="nav"><div class="wrap">
   <a class="logo" href="index.html"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4c5 6 8 9.500 8 14a8 8 0 0 1-16 0c0-4.500 3-8 8-14z"/><path d="M11.500 19h9M16 14.500v9"/></svg>MPN Detector</a>
   <a class="l" href="../">Project</a><a class="l" href="index.html">Overview</a><a class="l" href="omics.html" aria-current="page">Multi-omics tool</a><a class="l" href="images.html">Image tool<span class="tag">Experimental</span></a><a class="l" href="method.html">Method</a>
 </div></header>
-<div class="banner2" role="note">Demo model trained on fake data. Not for clinical use.</div>
+<div class="banner2" role="note" id="banner">Demo model trained on fake data. Not for clinical use.</div>
 <main class="wrap" id="main">
 
 <h1>Multi-omics tool</h1>
@@ -30,9 +30,11 @@
   <button type="button" data-m="rna" aria-pressed="false">RNA</button>
   <button type="button" data-m="methylation" aria-pressed="false">Methylation</button>
 </div>
+<p class="note" id="tabnote" hidden></p>
 <label class="drop" id="drop" for="csv"><b>Drop a patient file here</b>or click to choose a CSV with one patient row<input type="file" id="csv" accept=".csv,text/csv"></label>
+<p class="note" style="margin-top:6px"><button type="button" class="linkbtn" id="tpl">Download an empty file in the right format</button> <span id="unit"></span></p>
 <div class="links" id="links">
-  <span>No file? Try a fake patient:</span>
+  <span id="trylabel">No file? Try a fake patient:</span>
   <button type="button" data-kind="healthy">healthy</button>
   <button type="button" data-kind="mpn">MPN</button>
   <button type="button" data-kind="unclear">unclear</button>
@@ -45,7 +47,7 @@
 <details class="more" style="margin-top:22px"><summary>About this result</summary><div class="in">
   <p>Step 1: each data type has its own logistic regression model. The combined answer is yes or no only when every data type you ran agrees. Otherwise it is insufficient evidence. A chance below 25% is no, above 75% is yes.</p>
   <p>Step 2: when step 1 says yes, a random forest suggests the subtype (ET or PV). It runs for RNA only, and a subtype is named only with at least 60% of the forest's votes. Proteomics and methylation have no subtype step, because their subtypes were measured in separate batches.</p>
-  <p class="note">The demo model is trained on fake data and the rule has not been tested on real patients. <a href="method.html">Method and limits</a></p>
+  <p class="note" id="aboutdata">The demo model is trained on fake data and the rule has not been tested on real patients. <a href="method.html">Method and limits</a></p>
 </div></details>
 
 <footer>Student research prototype for BIOT 6900 at Northeastern University. Not medical advice and not for clinical use. A doctor makes every decision.</footer>
@@ -61,9 +63,35 @@ const SUB = {yes:"The data looks like MPN.", no:"The data looks like a healthy s
 const $ = s => document.querySelector(s);
 const esc = t => String(t).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 let modality = "proteomics"; const R = {}; let filter = null;
-document.querySelectorAll("#tabs button").forEach(b => b.addEventListener("click", () => {
+let health = null;
+function pick(b) {
   modality = b.dataset.m; document.querySelectorAll("#tabs button").forEach(x => x.setAttribute("aria-pressed", x === b));
-}));
+  const off = health && health.not_available && health.not_available[modality];
+  $("#tabnote").hidden = !off; $("#tabnote").textContent = off ? `${NAMES[modality]} is not available: ${off}.` : "";
+  $("#unit").textContent = "";
+}
+document.querySelectorAll("#tabs button").forEach(b => b.addEventListener("click", () => pick(b)));
+fetch(API + "/api/health").then(r => r.json()).then(h => {		// also wakes the service, so the first patient is quicker
+  health = h;
+  if (h.data === "real") {
+    const ds = h.datasets || {};
+    $("#banner").textContent = `Models trained on public research data (${Object.entries(ds).map(([m, d]) => NAMES[m] + ": " + d).join(", ")}). Not for clinical use.`;
+    $("#trylabel").textContent = "No file? Try a training patient, answered by a model that did not see them:";
+    $("#aboutdata").innerHTML = `The models are trained on public research data. Example patients come from the training sets and are answered by a model trained without them (cross-validation). <a href="method.html">Method and limits</a>`;
+  }
+  const on = h.modalities || Object.keys(NAMES);
+  document.querySelectorAll("#tabs button").forEach(b => { const ok = on.includes(b.dataset.m); b.disabled = !ok; if (!ok) b.title = (h.not_available || {})[b.dataset.m] || "not available"; });
+  if (!on.includes(modality) && on.length) pick(document.querySelector(`#tabs button[data-m="${on[0]}"]`));
+}).catch(() => {});
+$("#tpl").addEventListener("click", async () => {
+  try {
+    const r = await fetch(API + "/api/columns/" + modality); if (!r.ok) throw new Error(r.status);
+    const c = await r.json();
+    const csv = c.columns.join(",") + "\n" + c.columns.map(() => "").join(",") + "\n";
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], {type: "text/csv"})); a.download = `${modality} patient template.csv`; a.click();
+    $("#unit").textContent = `${c.columns.length} columns. Values: ${c.unit}.`;
+  } catch (e) { live("Could not get the file format (" + e.message + "). Try again in a minute."); }
+});
 async function call(path, body) {
   const r = await fetch(API + path, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
   if (!r.ok) throw new Error("the service answered " + r.status);
@@ -77,6 +105,7 @@ function item(m) {
   if (r.features.length) body += `<div class="tw"><table><thead><tr><th>Top features</th><th>This patient</th><th>Compared with healthy and MPN</th></tr></thead><tbody>` +
     r.features.slice(0, 6).map(f => { const w = Math.min(Math.abs(f.patient), 3)/3*50; return `<tr><td>${esc(f.feature)}</td><td>${f.patient}</td><td><div class="zbar"><u></u><b style="${f.patient>=0?"left:50%":"left:"+(50-w)+"%"};width:${w}%"></b></div></td></tr>`; }).join("") + `</tbody></table></div><p class="note">Distance from the average sample, in standard units. To the right looks more like MPN for most of these features.</p>`;
   body += subtypeBlock(r);
+  if (r.patient) body += `<p class="note"><b>Example patient:</b> ${esc(r.patient.sample)} from ${esc(r.patient.dataset)}, labelled ${esc(r.patient.group)}. Answered by a model trained without this patient.</p>`;
   return `<details class="item fade" data-m="${m}"><summary><span class="name">${NAMES[m]}</span><span class="line">${chance}</span><span class="pills"><span class="pill ${c}">${ICO[c]}${LABEL[c]}</span></span></summary><div class="body">${body}</div></details>`;
 }
 function subtypeBlock(r) {

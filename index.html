@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MPN Detector</title>
 <meta name="description" content="Research prototype that helps a doctor decide whether blood data looks like a myeloproliferative neoplasm, looks healthy, or is not enough to say.">
-<link rel="stylesheet" href="assets/site.css?v=6">
+<link rel="stylesheet" href="assets/site.css?v=7">
 </head>
 <body>
 <header class="nav"><div class="wrap">
   <a class="logo" href="index.html"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4c5 6 8 9.500 8 14a8 8 0 0 1-16 0c0-4.500 3-8 8-14z"/><path d="M11.500 19h9M16 14.500v9"/></svg>MPN Detector</a>
   <a class="l" href="../">Project</a><a class="l" href="index.html" aria-current="page">Overview</a><a class="l" href="omics.html">Multi-omics tool</a><a class="l" href="images.html">Image tool<span class="tag">Experimental</span></a><a class="l" href="method.html">Method</a>
 </div></header>
-<div class="banner2" role="note">Demo uses fake data. Not for clinical use.</div>
+<div class="banner2" role="note" data-real="Demo models trained on public research data (RNA and DNA methylation). Not for clinical use.">Demo uses fake data. Not for clinical use.</div>
 <main class="wrap" id="main">
 
 <h1>Decision support for suspected MPN</h1>
@@ -60,6 +60,12 @@ document.querySelectorAll("a[href$='.html']").forEach(a => { a.addEventListener(
     setTimeout(() => { location.href = u.href; }, 230);
   });
 })();
+</script>
+<script>
+(() => { fetch("https://dhairyab0069-mpn-detector-demo.hf.space/api/health").then(r => r.json()).then(h => {		// says real or fake data, from the service itself
+  if (h.data !== "real") return;
+  document.querySelectorAll("[data-real]").forEach(e => { e.innerHTML = e.dataset.real; });
+}).catch(() => {}); })();
 </script>
 </body>
 </html>

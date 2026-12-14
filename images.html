@@ -43,7 +43,7 @@
   <p class="note">The dataset has 300 images from one lab, and capture dates are tied to the subtype, so a model could learn the date instead of the disease. It has no healthy samples. <a href="method.html">Method and limits</a></p>
 </div></details>
 
-<footer>Student research prototype for BIOT 6900 at Northeastern University. Not medical advice and not for clinical use. A doctor makes every decision.</footer>
+<footer>For research use only. Not a diagnosis. The treating doctor makes every decision.</footer>
 </main>
 <script>
 (() => {
@@ -73,7 +73,7 @@ $("#img").addEventListener("change", async ev => {
   im.onload = async () => {
     img = im; draw(); URL.revokeObjectURL(url);
     try {
-      live("Asking the demo service for mock scores. It may take up to a minute to wake up.");
+      live("Asking the service for preview scores. It may take up to a minute to wake up.");
       const r = await fetch(API + "/api/image-mock", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({digest:hex, width:im.width, height:im.height})});
       if (!r.ok) throw new Error("the service answered " + r.status);
       const d = await r.json(); const max = Math.max(...d.scores);

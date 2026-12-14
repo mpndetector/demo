@@ -32,9 +32,9 @@
 <div class="card tw"><table>
   <thead><tr><th>Data type</th><th>Source</th><th>People</th><th>Status</th></tr></thead>
   <tbody>
-    <tr><td>Platelet proteins</td><td>PXD046324</td><td>ET, PV and healthy controls</td><td>Per-sample values not public yet</td></tr>
-    <tr><td>Gene activity (RNA)</td><td>GSE111410</td><td>10 ET, 5 PV and 7 healthy, 22 stem-cell samples</td><td>Loader to write</td></tr>
-    <tr><td>DNA methylation</td><td>GSE277889</td><td>52 blood samples on two arrays; the main one has 10 healthy and 30 MPN, mostly MF</td><td>Raw files to process</td></tr>
+    <tr><td>Platelet proteins</td><td>PXD046324</td><td>ET, PV and healthy controls</td><td>Not available: no per-sample values are public</td></tr>
+    <tr><td>Gene activity (RNA)</td><td>GSE111410</td><td>10 ET, 5 PV and 7 healthy, 22 stem-cell samples</td><td>In use</td></tr>
+    <tr><td>DNA methylation</td><td>GSE277889</td><td>52 blood samples on two arrays; the main one has 10 healthy and 30 MPN, mostly MF</td><td>In use</td></tr>
     <tr><td>Bone-marrow images</td><td>Mendeley Data</td><td>ET, PV and MF, 300 images</td><td>Experimental, no healthy set</td></tr>
   </tbody>
 </table></div>
@@ -42,7 +42,7 @@
 
 <h2>Limits</h2>
 <div class="flags">
-  <div class="flag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l9.5 16.5h-19z"/><path d="M12 10v4.5M12 17.4v.1"/></svg><span data-real="&lt;b&gt;The demo uses models trained on public research data.&lt;/b&gt; Its example patients come from public datasets and are answered by a model that did not see them. It has never been tested in a clinic."><b>The demo uses fake data.</b> Nothing it returns describes a real patient.</span></div>
+  <div class="flag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l9.5 16.5h-19z"/><path d="M12 10v4.5M12 17.4v.1"/></svg><span data-real="&lt;b&gt;Trained on research data.&lt;/b&gt; The models are trained on public research datasets. Example patients come from those datasets and are answered by a model that never saw them. The tool has never been tested in a clinic."><b>Simulated data.</b> The models currently on this site are trained on simulated data, so nothing they return describes a real patient.</span></div>
   <div class="flag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l9.5 16.5h-19z"/><path d="M12 10v4.5M12 17.4v.1"/></svg><span><b>Small studies.</b> Tens of patients can make a model look better than it is.</span></div>
   <div class="flag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l9.5 16.5h-19z"/><path d="M12 10v4.5M12 17.4v.1"/></svg><span><b>Batch effects.</b> In the platelet protein set, the run plate almost matches the disease group, so only PV against healthy can be compared fairly.</span></div>
   <div class="flag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l9.5 16.5h-19z"/><path d="M12 10v4.5M12 17.4v.1"/></svg><span><b>Different people and tissues.</b> The data types are combined by their answers, not patient by patient.</span></div>
@@ -50,12 +50,12 @@
 
 <h2>Deployment considerations</h2>
 <ul>
-  <li data-real="&lt;b&gt;Privacy.&lt;/b&gt; This demo runs on a public cloud service, so never upload data from a real patient. A real tool would need to run inside the hospital&#39;s own systems and follow its privacy rules."><b>Privacy.</b> This demo runs on a public cloud service, so only fake data may be used. A real tool would need to run inside the hospital's own systems and follow its privacy rules.</li>
+  <li data-real="&lt;b&gt;Privacy.&lt;/b&gt; This service runs on a public cloud server, so never upload data from a real patient. Clinical use would need to run inside the hospital&#39;s own systems and follow its privacy rules."><b>Privacy.</b> This service runs on a public cloud server, so never upload data from a real patient. Clinical use would need to run inside the hospital's own systems and follow its privacy rules.</li>
   <li><b>Human in the loop.</b> The tool gives a report. A doctor decides whether to diagnose or order more tests.</li>
   <li><b>Before real use.</b> It would need testing on real patients from other hospitals and review by clinicians.</li>
 </ul>
 
-<footer>Student research prototype for BIOT 6900 at Northeastern University. Not medical advice and not for clinical use. A doctor makes every decision.</footer>
+<footer>For research use only. Not a diagnosis. The treating doctor makes every decision.</footer>
 </main>
 
 <script>

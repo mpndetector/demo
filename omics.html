@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Multi-omics tool | MPN Detector</title>
-<meta name="description" content="Run proteomics, RNA or methylation data through the demo model and see a yes, no or insufficient evidence answer.">
+<meta name="description" content="Run a patient's proteomics, RNA or DNA methylation data and get yes, no or insufficient evidence for MPN.">
 <link rel="stylesheet" href="assets/site.css?v=8">
 </head>
 <body>
@@ -12,7 +12,7 @@
   <a class="logo" href="index.html"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4c5 6 8 9.500 8 14a8 8 0 0 1-16 0c0-4.500 3-8 8-14z"/><path d="M11.500 19h9M16 14.500v9"/></svg>MPN Detector</a>
   <a class="l" href="../">Project</a><a class="l" href="index.html">Overview</a><a class="l" href="omics.html" aria-current="page">Multi-omics tool</a><a class="l" href="images.html">Image tool<span class="tag">Experimental</span></a><a class="l" href="method.html">Method</a>
 </div></header>
-<div class="banner2" role="note" id="banner">Demo model trained on fake data. Not for clinical use.</div>
+<div class="banner2" role="note" id="banner">Research use only. The models on this page are trained on simulated data.</div>
 <main class="wrap" id="main">
 
 <h1>Multi-omics tool</h1>
@@ -34,10 +34,10 @@
 <label class="drop" id="drop" for="csv"><b>Drop a patient file here</b>or click to choose a CSV with one patient row<input type="file" id="csv" accept=".csv,text/csv"></label>
 <p class="note" style="margin-top:6px"><button type="button" class="linkbtn" id="tpl">Download an empty file in the right format</button> <span id="unit"></span></p>
 <div class="links" id="links">
-  <span id="trylabel">No file? Try a fake patient:</span>
-  <button type="button" data-kind="healthy">healthy</button>
+  <span id="trylabel">No file? Load an example patient:</span>
+  <button type="button" data-kind="healthy">Healthy</button>
   <button type="button" data-kind="mpn">MPN</button>
-  <button type="button" data-kind="unclear">unclear</button>
+  <button type="button" data-kind="unclear">Unclear</button>
   <span class="spin" id="spin" aria-hidden="true"></span>
 </div>
 <div class="note" id="live" role="status" aria-live="polite" style="min-height:20px;margin-top:6px"></div>
@@ -45,12 +45,13 @@
 <div class="list" id="list" style="margin-top:14px"></div>
 
 <details class="more" style="margin-top:22px"><summary>About this result</summary><div class="in">
-  <p>Step 1: each data type has its own logistic regression model. The combined answer is yes or no only when every data type you ran agrees. Otherwise it is insufficient evidence. A chance below 25% is no, above 75% is yes.</p>
-  <p>Step 2: when step 1 says yes, a random forest suggests the subtype (ET or PV). It runs for RNA only, and a subtype is named only with at least 60% of the forest's votes. Proteomics and methylation have no subtype step, because their subtypes were measured in separate batches.</p>
-  <p class="note" id="aboutdata">The demo model is trained on fake data and the rule has not been tested on real patients. <a href="method.html">Method and limits</a></p>
+  <p><b>Yes</b> means the data looks like MPN. <b>No</b> means it looks like a healthy person. <b>Insufficient evidence</b> means the data is not clear enough to call, or too many values are missing. Consider further testing.</p>
+  <p>Each data type gives its own answer from the chance of MPN: below 25% is no, above 75% is yes, and anything in between is insufficient evidence. The overall answer is yes or no only when every data type you ran agrees.</p>
+  <p>When the RNA answer is yes, the tool also suggests a subtype, ET or PV. It names one only when the evidence clearly favours it, and otherwise says the subtype is unclear. Proteomics and DNA methylation do not give a subtype.</p>
+  <p class="note" id="aboutdata">The models on this page are trained on simulated data, and the example patients are simulated. <a href="method.html">Method and limits</a></p>
 </div></details>
 
-<footer>Student research prototype for BIOT 6900 at Northeastern University. Not medical advice and not for clinical use. A doctor makes every decision.</footer>
+<footer>For research use only. Not a diagnosis. The treating doctor makes every decision.</footer>
 </main>
 <script>
 (() => {
@@ -75,9 +76,9 @@ fetch(API + "/api/health").then(r => r.json()).then(h => {		// also wakes the se
   health = h;
   if (h.data === "real") {
     const ds = h.datasets || {};
-    $("#banner").textContent = `Models trained on public research data (${Object.entries(ds).map(([m, d]) => NAMES[m] + ": " + d).join(", ")}). Not for clinical use.`;
-    $("#trylabel").textContent = "No file? Try a training patient, answered by a model that did not see them:";
-    $("#aboutdata").innerHTML = `The models are trained on public research data. Example patients come from the training sets and are answered by a model trained without them (cross-validation). <a href="method.html">Method and limits</a>`;
+    $("#banner").textContent = `Research use only. Models trained on public research data (${Object.entries(ds).map(([m, d]) => NAMES[m] + ": " + d).join(", ")}).`;
+    $("#trylabel").textContent = "No file? Load an example patient from the research data:";
+    $("#aboutdata").innerHTML = `The models are trained on public research data. Each example patient comes from that data and is answered by a model that never saw them. <a href="method.html">Method and limits</a>`;
   }
   const on = h.modalities || Object.keys(NAMES);
   document.querySelectorAll("#tabs button").forEach(b => { const ok = on.includes(b.dataset.m); b.disabled = !ok; if (!ok) b.title = (h.not_available || {})[b.dataset.m] || "not available"; });
@@ -102,19 +103,19 @@ function item(m) {
   const chance = (r.chance === null ? "Required data was missing." : `Chance of MPN ${Math.round(r.chance*100)}%`) + (r.subtype_p ? ` · subtype ${r.subtype === "subtype unclear" ? "unclear" : r.subtype}` : "");
   let body = "";
   if (r.chance !== null) body += `<div class="meter" aria-hidden="true"><i style="left:${(r.chance*100).toFixed(1)}%"></i><span style="left:25%">25%</span><span style="left:75%">75%</span></div>`;
-  if (r.features.length) body += `<div class="tw"><table><thead><tr><th>Top features</th><th>This patient</th><th>Compared with healthy and MPN</th></tr></thead><tbody>` +
-    r.features.slice(0, 6).map(f => { const w = Math.min(Math.abs(f.patient), 3)/3*50; return `<tr><td>${esc(f.feature)}</td><td>${f.patient}</td><td><div class="zbar"><u></u><b style="${f.patient>=0?"left:50%":"left:"+(50-w)+"%"};width:${w}%"></b></div></td></tr>`; }).join("") + `</tbody></table></div><p class="note">Distance from the average sample, in standard units. To the right looks more like MPN for most of these features.</p>`;
+  if (r.features.length) body += `<div class="tw"><table><thead><tr><th>Marker</th><th>Level vs average</th><th>Lower · higher</th></tr></thead><tbody>` +
+    r.features.slice(0, 6).map(f => { const w = Math.min(Math.abs(f.patient), 3)/3*50; return `<tr><td>${esc(f.feature)}</td><td>${f.patient}</td><td><div class="zbar"><u></u><b style="${f.patient>=0?"left:50%":"left:"+(50-w)+"%"};width:${w}%"></b></div></td></tr>`; }).join("") + `</tbody></table></div><p class="note">The markers that weighed most in this answer. Levels are in standard deviations from the average sample: right of centre is higher than average, left is lower.</p>`;
   body += subtypeBlock(r);
-  if (r.patient) body += `<p class="note"><b>Example patient:</b> ${esc(r.patient.sample)} from ${esc(r.patient.dataset)}, labelled ${esc(r.patient.group)}. Answered by a model trained without this patient.</p>`;
+  if (r.patient) body += `<p class="note"><b>Example patient:</b> ${esc(r.patient.sample)} (${esc(r.patient.dataset)}), diagnosed ${esc(r.patient.group)}. This patient was not used to build the model that answered.</p>`;
   return `<details class="item fade" data-m="${m}"><summary><span class="name">${NAMES[m]}</span><span class="line">${chance}</span><span class="pills"><span class="pill ${c}">${ICO[c]}${LABEL[c]}</span></span></summary><div class="body">${body}</div></details>`;
 }
 function subtypeBlock(r) {
   if (r.subtype === undefined) return "";		// an older API without step 2
-  if (!r.subtype_p) return `<div class="sub2"><p class="note"><b>Step 2, subtype:</b> ${esc(r.subtype_note)}</p></div>`;
+  if (!r.subtype_p) return `<div class="sub2"><p class="note"><b>Subtype:</b> ${String(r.subtype).startsWith("not available") ? "only RNA data gives a subtype." : "suggested only when the answer is yes."}</p></div>`;
   const bars = Object.entries(r.subtype_p).sort((a, b) => b[1] - a[1]).map(([k, v]) =>
     `<div class="vote"><span>${esc(k)}</span><div class="vbar"><b style="width:${(v*100).toFixed(0)}%"></b></div><span>${Math.round(v*100)}%</span></div>`).join("");
   const named = r.subtype !== "subtype unclear";
-  return `<div class="sub2"><h3>Step 2, subtype <span class="pill ${named ? "na" : "un"}">${esc(named ? r.subtype : "Unclear")}</span></h3>${bars}<p class="note">${esc(r.subtype_note)}</p></div>`;
+  return `<div class="sub2"><h3>Subtype <span class="pill ${named ? "na" : "un"}">${esc(named ? r.subtype : "Unclear")}</span></h3>${bars}<p class="note">How strongly the data favours each subtype. A subtype is named only when one reaches 60%. These are not probabilities.</p></div>`;
 }
 function flagText() {
   const run = Object.keys(R), ans = run.map(m => R[m].answer);
@@ -128,7 +129,7 @@ async function render() {
   const c = await call("/api/combine", {answers, subtypes}), k = CLS[c.answer], h = $("#hero");
   const st = $("#hsubtype");
   st.hidden = !(c.answer === "yes" && c.subtype !== undefined);
-  st.innerHTML = c.subtype === "not assessed" ? `<b>Subtype (step 2):</b> not assessed. Run the RNA tool to get a subtype.` : `<b>Subtype (step 2):</b> ${esc(c.subtype === "subtype unclear" ? "unclear" : c.subtype)}`;
+  st.innerHTML = c.subtype === "not assessed" ? `<b>Subtype:</b> not assessed. Add RNA data to get a subtype.` : `<b>Subtype:</b> ${esc(c.subtype === "subtype unclear" ? "unclear" : c.subtype)}`;
   h.className = "hero " + k + " swap"; void h.offsetWidth;
   $("#hans").innerHTML = ICO[k] + `<span>${LABEL[k]}</span>`;
   $("#hsub").textContent = SUB[k] + (run.length < 3 ? ` Based on ${run.length} of 3 data types.` : "");

@@ -28,18 +28,26 @@
 <label class="drop" id="drop" for="csv"><b>Drop a patient file here</b>or click to choose one CSV file with the patient's proteomics, RNA and DNA methylation values<input type="file" id="csv" accept=".csv,text/csv"></label>
 <p class="note" style="margin-top:6px"><button type="button" class="linkbtn" id="tpl">Download the file template (all three data types)</button></p>
 <details class="more" style="margin-top:8px"><summary>File format</summary><div class="in">
-  <p>One CSV file per patient: a header row of marker names and one row of values. The template lists every marker for all three data types; fill in the ones you have.</p>
+  <p>One CSV file per patient: a header row of marker names and one row of values. The template starts with instruction lines (marked #), then lists every marker for all three data types, with an example row that holds the training average of each marker. Replace that row with the patient's values; it can also be uploaded as it is.</p>
   <p>A data type whose columns are all blank, or missing from the file, is skipped and shown as not available. Within a data type, up to 10% blank values are filled with the training average; more than that gives insufficient evidence for that data type.</p>
   <p>Column order does not matter. A <code>sample_id</code> column and any other non-numeric columns are ignored. Lines starting with # are ignored.</p>
   <p id="unit"></p>
 </div></details>
 <p class="note" id="availnote" hidden></p>
 <div class="links" id="links">
-  <span id="trylabel">No file? Load an example patient for all three data types:</span>
-  <button type="button" data-kind="healthy">Healthy</button>
-  <button type="button" data-kind="mpn">MPN</button>
-  <button type="button" data-kind="unclear">Unclear</button>
+  <span id="trylabel">No file? Load an example patient:</span>
+  <button type="button" data-ex="healthy">Healthy</button>
+  <button type="button" data-ex="mpn">MPN</button>
+  <button type="button" data-ex="unclear">Unclear</button>
   <span class="spin" id="spin" aria-hidden="true"></span>
+</div>
+<div class="links" id="mixed">
+  <span>Mixed examples:</span>
+  <button type="button" data-ex="disagree">Data types disagree</button>
+  <button type="button" data-ex="oneunclear">One data type unclear</button>
+  <button type="button" data-ex="healthyflag">Healthy, one says MPN</button>
+  <button type="button" data-ex="rnaonly">RNA only</button>
+  <button type="button" data-ex="gaps">Too many missing values</button>
 </div>
 <div class="note" id="live" role="status" aria-live="polite" style="min-height:20px;margin-top:6px"></div>
 
@@ -85,8 +93,19 @@ $("#tpl").addEventListener("click", async () => {
   try {
     live("Preparing the template.");
     const cs = await Promise.all(ON.map(columns));
-    const all = cs.flatMap(c => c.columns);
-    const csv = ["sample_id", ...all].join(",") + "\n" + ["patient_1", ...all.map(() => "")].join(",") + "\n";
+    const all = cs.flatMap(c => c.columns), avg = cs.flatMap(c => c.average || c.columns.map(() => ""));
+    const filled = cs.every(c => c.average);
+    const notes = [
+      "# MPN Detector patient file (research use only). One patient per file: the header row below and one row of values.",
+      ...cs.map(c => `# ${NAMES[c.modality]}: ${c.columns.length} markers, ${c.columns[0]} to ${c.columns[c.columns.length - 1]}; values in ${c.unit}.` +
+        (c.top_markers && c.top_markers.length ? ` Markers that differ most between healthy and MPN: ${c.top_markers.slice(0, 5).join("; ")}.` : "")),
+      "# A data type the patient does not have can be left blank or its columns deleted; it is reported as not available, never guessed.",
+      "# Within a data type, up to 10% blank values are filled with the training average; more gives insufficient evidence for that data type.",
+      "# Column order does not matter. sample_id and other non-numeric columns are ignored, and so are lines starting with #.",
+      filled ? "# The row below is an example: the training average for every marker. Replace it with the patient's values (it can be uploaded as it is)."
+             : "# Fill the row below with the patient's values."
+    ];
+    const csv = notes.join("\n") + "\n" + ["sample_id", ...all].join(",") + "\n" + [filled ? "example_average" : "patient_1", ...avg].join(",") + "\n";
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], {type: "text/csv"})); a.download = "MPN patient template.csv"; a.click();
     $("#unit").textContent = "Columns in the template: " + cs.map(c => `${NAMES[c.modality]}, ${c.columns.length} markers (${c.unit})`).join("; ") + ".";
     live("");
@@ -104,6 +123,7 @@ function item(m) {
   if (r.chance !== null) body += `<div class="meter" aria-hidden="true"><i style="left:${(r.chance*100).toFixed(1)}%"></i><span style="left:25%">25%</span><span style="left:75%">75%</span></div>`;
   if (r.features.length) body += `<div class="tw"><table><thead><tr><th>Marker</th><th>Level vs average</th><th>Lower · higher</th></tr></thead><tbody>` +
     r.features.slice(0, 6).map(f => { const w = Math.min(Math.abs(f.patient), 3)/3*50; return `<tr><td>${esc(f.feature)}</td><td>${f.patient}</td><td><div class="zbar"><u></u><b style="${f.patient>=0?"left:50%":"left:"+(50-w)+"%"};width:${w}%"></b></div></td></tr>`; }).join("") + `</tbody></table></div><p class="note">The markers that weighed most in this answer. Levels are in standard deviations from the average sample: right of centre is higher than average, left is lower.</p>`;
+  if (r.chance === null && r.note) body += `<p class="note">${esc(r.note.split(". ")[0].replace(/\.$/, ""))}.</p>`;		// why no answer, e.g. too many missing values
   body += subtypeBlock(r);
   if (r.patient) body += `<p class="note"><b>Example patient:</b> ${esc(r.patient.sample)} (${esc(r.patient.dataset)}), diagnosed ${esc(r.patient.group)}. This patient was not used to build the model that answered.</p>`;
   return `<details class="item fade" data-m="${m}"><summary><span class="name">${NAMES[m]}</span><span class="line">${chance}</span><span class="pills"><span class="pill ${c}">${ICO[c]}${LABEL[c]}</span></span></summary><div class="body">${body}</div></details>`;
@@ -142,8 +162,8 @@ function list() {
   const last = $("#list").querySelector(`[data-m="${ms[ms.length - 1]}"]`); if (last) last.open = true;
 }
 const live = t => $("#live").textContent = t;
-function busy(on) { $("#links").classList.toggle("busy", on); document.querySelectorAll("#links button").forEach(b => b.disabled = on); }
-async function runAll(jobs, skipped = []) {		// one patient: every data type is answered, then combined
+function busy(on) { $("#links").classList.toggle("busy", on); document.querySelectorAll("#links button, #mixed button").forEach(b => b.disabled = on); }
+async function runAll(jobs, skipped = [], lead = "") {		// one patient: every data type is answered, then combined
   busy(true); live("Working. The first request can take up to a minute.");
   const got = await Promise.allSettled(jobs.map(j => j.fn()));
   R = {}; filter = null;
@@ -151,21 +171,41 @@ async function runAll(jobs, skipped = []) {		// one patient: every data type is 
   got.forEach((g, i) => { if (g.status === "fulfilled") R[jobs[i].m] = g.value; else failed.push(NAMES[jobs[i].m]); });
   try {
     if (Object.keys(R).length) { list(); await render(); $("#hero").scrollIntoView({behavior:"smooth", block:"nearest"}); }
-    const msg = [];
+    const msg = lead ? [lead] : [];
     if (skipped.length) msg.push(`${skipped.map(m => NAMES[m]).join(" and ")} had no values in the file, so ${skipped.length > 1 ? "they were" : "it was"} skipped.`);
     if (failed.length) msg.push(`${failed.join(" and ")} could not be run. Try again in a minute.`);
     live(msg.join(" "));
   } catch (e) { live("Something went wrong (" + e.message + "). Try again in a minute."); }
   busy(false);
 }
-document.querySelectorAll("[data-kind]").forEach(b => b.addEventListener("click", () =>
-  runAll(ON.map(m => ({m, fn: () => call("/api/demo", {modality: m, kind: b.dataset.kind})})))));
+// Example patients. Each data type gets its own example (healthy, mpn or unclear); the mixed ones combine different kinds,
+// leave data types out, or send a data type with no values ("gaps") so the tool must report too many missing values.
+const SAY = {healthy: "looks healthy", mpn: "looks like MPN", unclear: "is unclear", gaps: "has too many missing values"};
+const EX = {
+  healthy: {proteomics: "healthy", rna: "healthy", methylation: "healthy"},
+  mpn: {proteomics: "mpn", rna: "mpn", methylation: "mpn"},
+  unclear: {proteomics: "unclear", rna: "unclear", methylation: "unclear"},
+  disagree: {proteomics: "mpn", rna: "mpn", methylation: "healthy"},
+  oneunclear: {proteomics: "mpn", rna: "unclear", methylation: "mpn"},
+  healthyflag: {proteomics: "healthy", rna: "mpn", methylation: "healthy"},
+  rnaonly: {rna: "mpn"},
+  gaps: {proteomics: "mpn", rna: "mpn", methylation: "gaps"}
+};
+document.querySelectorAll("[data-ex]").forEach(b => b.addEventListener("click", () => {
+  const plan = Object.entries(EX[b.dataset.ex]).filter(([m]) => ON.includes(m));
+  const jobs = plan.map(([m, k]) => ({m, fn: () => k === "gaps" ? call("/api/predict", {modality: m, values: {}}) : call("/api/demo", {modality: m, kind: k})}));
+  const out = ON.filter(m => !plan.some(([x]) => x === m));
+  const mixed = new Set(plan.map(([, k]) => k)).size > 1 || out.length;
+  const low = m => ({proteomics: "proteomics", rna: "RNA", methylation: "DNA methylation"})[m];
+  const lead = mixed ? "This example: " + plan.map(([m, k]) => `${low(m)} ${SAY[k]}`).join(", ") + (out.length ? `; no ${out.map(low).join(" or ")} data` : "") + "." : "";
+  runAll(jobs, [], lead);
+}));
 const cells = l => l.split(",").map(c => c.trim().replace(/^"(.*)"$/, "$1"));
 async function file(f) {
   if (!f) return;
   const rows = (await f.text()).replace(/^\uFEFF/, "").split(/\r?\n/).filter(l => l.trim() && !l.trim().startsWith("#")).map(cells);
   if (rows.length !== 2) { live("The file needs a header row and exactly one patient row."); return; }
-  const values = {}; rows[0].forEach((c, i) => { const v = parseFloat(rows[1][i]); if (c && !Number.isNaN(v)) values[c] = v; });
+  const values = {}, header = new Set(rows[0]); rows[0].forEach((c, i) => { const v = parseFloat(rows[1][i]); if (c && !Number.isNaN(v)) values[c] = v; });
   let cs;
   try { cs = await Promise.all(ON.map(columns)); } catch (e) { live("Could not reach the service (" + e.message + "). Try again in a minute."); return; }
   const jobs = [], skipped = [];
@@ -174,7 +214,12 @@ async function file(f) {
     if (Object.keys(mine).length) jobs.push({m: c.modality, fn: () => call("/api/predict", {modality: c.modality, values: mine})});
     else skipped.push(c.modality);
   });
-  if (!jobs.length) { live("No column in the file matches a marker of any data type. Start from the file template."); return; }
+  if (!jobs.length) {
+    const named = cs.some(c => c.columns.some(k => header.has(k)));
+    live(named ? "The file has the right columns but no values. Fill in the patient's row (or keep the template's example row) and upload it again."
+               : "No column in the file matches a marker of any data type. Start from the file template.");
+    return;
+  }
   runAll(jobs, skipped);
 }
 $("#csv").addEventListener("change", ev => file(ev.target.files[0]));

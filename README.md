@@ -4,7 +4,7 @@ The interactive demo of the MPN decision-support tool, served at <https://mpndet
 
 - `index.html`: overview.
 - `omics.html`: multi-omics tool. Pick a fake patient or drop a one-row CSV; the page calls the demo API on Hugging Face (`dhairyab0069/mpn-detector-demo`), which answers yes, no or insufficient evidence and, after a yes, a subtype.
-- `images.html`: image tool, experimental. Mock output only, no trained model.
+- `images.html`: redirects to the overview. The experimental image tool is hidden for now; its last version is in commit 2038e6b.
 - `method.html`: how it works and its limits.
 - `assets/site.css`: styles.
 

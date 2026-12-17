@@ -25,16 +25,17 @@
   <div class="oneflag" id="flag" hidden></div>
 </section>
 
-<div class="tabs" id="tabs" role="group" aria-label="Data type">
-  <button type="button" data-m="proteomics" aria-pressed="true">Proteomics</button>
-  <button type="button" data-m="rna" aria-pressed="false">RNA</button>
-  <button type="button" data-m="methylation" aria-pressed="false">Methylation</button>
-</div>
-<p class="note" id="tabnote" hidden></p>
-<label class="drop" id="drop" for="csv"><b>Drop a patient file here</b>or click to choose a CSV with one patient row<input type="file" id="csv" accept=".csv,text/csv"></label>
-<p class="note" style="margin-top:6px"><button type="button" class="linkbtn" id="tpl">Download an empty file in the right format</button> <span id="unit"></span></p>
+<label class="drop" id="drop" for="csv"><b>Drop a patient file here</b>or click to choose one CSV file with the patient's proteomics, RNA and DNA methylation values<input type="file" id="csv" accept=".csv,text/csv"></label>
+<p class="note" style="margin-top:6px"><button type="button" class="linkbtn" id="tpl">Download the file template (all three data types)</button></p>
+<details class="more" style="margin-top:8px"><summary>File format</summary><div class="in">
+  <p>One CSV file per patient: a header row of marker names and one row of values. The template lists every marker for all three data types; fill in the ones you have.</p>
+  <p>A data type whose columns are all blank, or missing from the file, is skipped and shown as not available. Within a data type, up to 10% blank values are filled with the training average; more than that gives insufficient evidence for that data type.</p>
+  <p>Column order does not matter. A <code>sample_id</code> column and any other non-numeric columns are ignored. Lines starting with # are ignored.</p>
+  <p id="unit"></p>
+</div></details>
+<p class="note" id="availnote" hidden></p>
 <div class="links" id="links">
-  <span id="trylabel">No file? Load an example patient:</span>
+  <span id="trylabel">No file? Load an example patient for all three data types:</span>
   <button type="button" data-kind="healthy">Healthy</button>
   <button type="button" data-kind="mpn">MPN</button>
   <button type="button" data-kind="unclear">Unclear</button>
@@ -63,15 +64,10 @@ const LABEL = {yes:"Yes", no:"No", un:"Insufficient evidence"};
 const SUB = {yes:"The data looks like MPN.", no:"The data looks like a healthy sample.", un:"The data cannot support an answer. More tests are needed."};
 const $ = s => document.querySelector(s);
 const esc = t => String(t).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-let modality = "proteomics"; const R = {}; let filter = null;
-let health = null;
-function pick(b) {
-  modality = b.dataset.m; document.querySelectorAll("#tabs button").forEach(x => x.setAttribute("aria-pressed", x === b));
-  const off = health && health.not_available && health.not_available[modality];
-  $("#tabnote").hidden = !off; $("#tabnote").textContent = off ? `${NAMES[modality]} is not available: ${off}.` : "";
-  $("#unit").textContent = "";
-}
-document.querySelectorAll("#tabs button").forEach(b => b.addEventListener("click", () => pick(b)));
+let R = {}; let filter = null;
+let health = null, ON = Object.keys(NAMES);
+const COLS = {};
+const columns = m => COLS[m] || (COLS[m] = fetch(API + "/api/columns/" + m).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch(e => { delete COLS[m]; throw e; }));
 fetch(API + "/api/health").then(r => r.json()).then(h => {		// also wakes the service, so the first patient is quicker
   health = h;
   if (h.data === "real") {
@@ -80,17 +76,20 @@ fetch(API + "/api/health").then(r => r.json()).then(h => {		// also wakes the se
     $("#trylabel").textContent = "No file? Load an example patient from the research data:";
     $("#aboutdata").innerHTML = `The models are trained on public research data. Each example patient comes from that data and is answered by a model that never saw them. <a href="method.html">Method and limits</a>`;
   }
-  const on = h.modalities || Object.keys(NAMES);
-  document.querySelectorAll("#tabs button").forEach(b => { const ok = on.includes(b.dataset.m); b.disabled = !ok; if (!ok) b.title = (h.not_available || {})[b.dataset.m] || "not available"; });
-  if (!on.includes(modality) && on.length) pick(document.querySelector(`#tabs button[data-m="${on[0]}"]`));
+  ON = (h.modalities || Object.keys(NAMES)).filter(m => m in NAMES);
+  const off = Object.entries(h.not_available || {}).filter(([m]) => m in NAMES);
+  $("#availnote").hidden = !off.length;
+  $("#availnote").textContent = off.map(([m, why]) => `${NAMES[m]} is not available: ${why}.`).join(" ");
 }).catch(() => {});
 $("#tpl").addEventListener("click", async () => {
   try {
-    const r = await fetch(API + "/api/columns/" + modality); if (!r.ok) throw new Error(r.status);
-    const c = await r.json();
-    const csv = c.columns.join(",") + "\n" + c.columns.map(() => "").join(",") + "\n";
-    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], {type: "text/csv"})); a.download = `${modality} patient template.csv`; a.click();
-    $("#unit").textContent = `${c.columns.length} columns. Values: ${c.unit}.`;
+    live("Preparing the template.");
+    const cs = await Promise.all(ON.map(columns));
+    const all = cs.flatMap(c => c.columns);
+    const csv = ["sample_id", ...all].join(",") + "\n" + ["patient_1", ...all.map(() => "")].join(",") + "\n";
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], {type: "text/csv"})); a.download = "MPN patient template.csv"; a.click();
+    $("#unit").textContent = "Columns in the template: " + cs.map(c => `${NAMES[c.modality]}, ${c.columns.length} markers (${c.unit})`).join("; ") + ".";
+    live("");
   } catch (e) { live("Could not get the file format (" + e.message + "). Try again in a minute."); }
 });
 async function call(path, body) {
@@ -144,19 +143,39 @@ function list() {
 }
 const live = t => $("#live").textContent = t;
 function busy(on) { $("#links").classList.toggle("busy", on); document.querySelectorAll("#links button").forEach(b => b.disabled = on); }
-async function run(fn) {
+async function runAll(jobs, skipped = []) {		// one patient: every data type is answered, then combined
   busy(true); live("Working. The first request can take up to a minute.");
-  try { const r = await fn(); R[r.modality] = r; filter = null; list(); await render(); live(""); $("#hero").scrollIntoView({behavior:"smooth", block:"nearest"}); }
-  catch (e) { live("Something went wrong (" + e.message + "). Try again in a minute."); }
+  const got = await Promise.allSettled(jobs.map(j => j.fn()));
+  R = {}; filter = null;
+  const failed = [];
+  got.forEach((g, i) => { if (g.status === "fulfilled") R[jobs[i].m] = g.value; else failed.push(NAMES[jobs[i].m]); });
+  try {
+    if (Object.keys(R).length) { list(); await render(); $("#hero").scrollIntoView({behavior:"smooth", block:"nearest"}); }
+    const msg = [];
+    if (skipped.length) msg.push(`${skipped.map(m => NAMES[m]).join(" and ")} had no values in the file, so ${skipped.length > 1 ? "they were" : "it was"} skipped.`);
+    if (failed.length) msg.push(`${failed.join(" and ")} could not be run. Try again in a minute.`);
+    live(msg.join(" "));
+  } catch (e) { live("Something went wrong (" + e.message + "). Try again in a minute."); }
   busy(false);
 }
-document.querySelectorAll("[data-kind]").forEach(b => b.addEventListener("click", () => run(() => call("/api/demo", {modality, kind:b.dataset.kind}))));
+document.querySelectorAll("[data-kind]").forEach(b => b.addEventListener("click", () =>
+  runAll(ON.map(m => ({m, fn: () => call("/api/demo", {modality: m, kind: b.dataset.kind})})))));
+const cells = l => l.split(",").map(c => c.trim().replace(/^"(.*)"$/, "$1"));
 async function file(f) {
   if (!f) return;
-  const rows = (await f.text()).trim().split(/\r?\n/).map(l => l.split(","));
+  const rows = (await f.text()).replace(/^\uFEFF/, "").split(/\r?\n/).filter(l => l.trim() && !l.trim().startsWith("#")).map(cells);
   if (rows.length !== 2) { live("The file needs a header row and exactly one patient row."); return; }
-  const values = {}; rows[0].forEach((c, i) => { const v = parseFloat(rows[1][i]); if (!Number.isNaN(v)) values[c.trim()] = v; });
-  run(() => call("/api/predict", {modality, values}));
+  const values = {}; rows[0].forEach((c, i) => { const v = parseFloat(rows[1][i]); if (c && !Number.isNaN(v)) values[c] = v; });
+  let cs;
+  try { cs = await Promise.all(ON.map(columns)); } catch (e) { live("Could not reach the service (" + e.message + "). Try again in a minute."); return; }
+  const jobs = [], skipped = [];
+  cs.forEach(c => {
+    const mine = {}; c.columns.forEach(k => { if (k in values) mine[k] = values[k]; });
+    if (Object.keys(mine).length) jobs.push({m: c.modality, fn: () => call("/api/predict", {modality: c.modality, values: mine})});
+    else skipped.push(c.modality);
+  });
+  if (!jobs.length) { live("No column in the file matches a marker of any data type. Start from the file template."); return; }
+  runAll(jobs, skipped);
 }
 $("#csv").addEventListener("change", ev => file(ev.target.files[0]));
 const d = $("#drop");

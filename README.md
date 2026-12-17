@@ -3,7 +3,7 @@
 The interactive demo of the MPN decision-support tool, served at <https://mpndetector.github.io/demo/>. The project page is at <https://mpndetector.github.io/> (repo `mpndetector/mpndetector.github.io`).
 
 - `index.html`: overview.
-- `omics.html`: multi-omics tool. Pick a fake patient or drop a one-row CSV; the page calls the demo API on Hugging Face (`dhairyab0069/mpn-detector-demo`), which answers yes, no or insufficient evidence and, after a yes, a subtype.
+- `omics.html`: multi-omics tool. One patient file holds all three data types: a CSV with a header row of marker names and one row of values (the page's template lists every marker). Each data type with values is sent to the demo API on Hugging Face (`dhairyab0069/mpn-detector-demo`), data types with no values are skipped, and the answers are combined. The example buttons load an example patient for every data type at once. The API answers yes, no or insufficient evidence and, after a yes, a subtype.
 - `images.html`: redirects to the overview. The experimental image tool is hidden for now; its last version is in commit 2038e6b.
 - `method.html`: how it works and its limits.
 - `assets/site.css`: styles.
